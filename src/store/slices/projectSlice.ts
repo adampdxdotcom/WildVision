@@ -4,6 +4,11 @@ import { useAuthStore } from '../useAuthStore';
 import { logger } from '../../utils/logger';
 import { broadcastStateSync } from '../../utils/syncBroadcaster';
 import { fastDeepClone } from '../../utils/cloneState';
+import {
+  PROJECT_STATE_KEYS,
+  serializeProjectState,
+  hydrateProjectState,
+} from '../../utils/projectSerializer';
 
 export interface ProjectSlice {
   projectName: string;
@@ -67,82 +72,7 @@ export interface ProjectSlice {
 }
 
 export const getSnapshot = (state: any) => {
-  const tileDotColor = state.compositeColors?.secondary || '#334155';
-  return {
-    projectName: state.projectName,
-    wallWidth: state.wallWidth,
-    wallHeight: state.wallHeight,
-    wallVertices: state.wallVertices ? fastDeepClone(state.wallVertices) : [],
-    unit: state.unit,
-    shape: state.shape,
-    tileWidth: state.tileWidth,
-    tileHeight: state.tileHeight,
-    pattern: state.pattern,
-    groutWidth: state.groutWidth,
-    angle: state.angle,
-    tileName: state.tileName,
-    tileColors: state.tileColors ? [...state.tileColors] : [],
-    colorPattern: state.colorPattern,
-    tilesPerStripe: state.tilesPerStripe,
-    tileDotColor,
-    activeCustomPattern: state.activeCustomPattern ? fastDeepClone(state.activeCustomPattern) : null,
-    compositeColors: state.compositeColors ? fastDeepClone(state.compositeColors) : {},
-    colorVariation: state.colorVariation,
-    groutColor: state.groutColor,
-    subAreas: state.subAreas ? fastDeepClone(state.subAreas) : [],
-    wallExtensions: state.wallExtensions ? fastDeepClone(state.wallExtensions) : [],
-    isPainted: state.isPainted,
-    soldAsMosaic: state.soldAsMosaic,
-    mosaicWidth: state.mosaicWidth,
-    mosaicHeight: state.mosaicHeight,
-    overage: state.overage,
-    reuseCuts: state.reuseCuts,
-    hasNotes: state.hasNotes,
-    notes: state.notes,
-    backgroundImage: state.backgroundImage,
-    bgScale: state.bgScale,
-    bgOffsetX: state.bgOffsetX,
-    bgOffsetY: state.bgOffsetY,
-    tileOpacity: state.tileOpacity,
-    bgOpacity: state.bgOpacity,
-    wallBoundaryShape: state.wallBoundaryShape,
-    wallArchHeight: state.wallArchHeight,
-    wallActiveArches: state.wallActiveArches,
-    wallArchDepth: state.wallArchDepth,
-    wallAngle: state.wallAngle,
-    wallBorder: state.wallBorder ? fastDeepClone(state.wallBorder) : null,
-    mainShapeSettings: state.mainShapeSettings ? fastDeepClone(state.mainShapeSettings) : null,
-    layoutFoldType: state.layoutFoldType || 'inward',
-    foldLines: state.foldLines ? (fastDeepClone(state.foldLines) as any[]).map((f: any) => ({ ...f, foldAngle: f.foldAngle !== undefined && f.foldAngle !== null ? f.foldAngle : (state.layoutFoldType === 'outward' ? -90 : 90) })) : [],
-    sceneObjects: state.sceneObjects ? fastDeepClone(state.sceneObjects) : [],
-    roomDimensions: state.roomDimensions ? fastDeepClone(state.roomDimensions) : null,
-    roomColors: state.roomColors ? fastDeepClone(state.roomColors) : null,
-    uploadedSvgText: state.uploadedSvgText,
-    patternAccentColor: state.patternAccentColor,
-    publicShowQuantities: state.publicShowQuantities ?? false,
-    publicShowPricing: state.publicShowPricing ?? false,
-    tileColorOverrides: state.tileColorOverrides ? fastDeepClone(state.tileColorOverrides) : {},
-    activeBrushColorIndex: state.activeBrushColorIndex !== undefined ? state.activeBrushColorIndex : 1,
-    flatsketVerticalRows: state.flatsketVerticalRows !== undefined ? state.flatsketVerticalRows : 1,
-    flatsketHorizontalRows: state.flatsketHorizontalRows !== undefined ? state.flatsketHorizontalRows : 3,
-    basketWeaveMultiplier: state.basketWeaveMultiplier !== undefined ? state.basketWeaveMultiplier : 2,
-    isPicket: state.isPicket ?? false,
-    picketLength: state.picketLength ?? 8,
-    tileFinish: state.tileFinish || 'glossy',
-    purchasingSettings: state.purchasingSettings ? fastDeepClone(state.purchasingSettings) : {},
-    linkedSubfloorProjectId: state.linkedSubfloorProjectId,
-    before_splat_url: state.before_splat_url,
-    after_splat_url: state.after_splat_url,
-    integrationData: state.integrationData ? fastDeepClone(state.integrationData) : null,
-    materialTexture: state.materialTexture || 'none',
-    disableColorWithTexture: state.disableColorWithTexture ?? false,
-    textureOpacity: state.textureOpacity ?? 0.8,
-    textureScale: state.textureScale ?? 1.0,
-    textureScaleRandom: state.textureScaleRandom ?? false,
-    textureRotationMode: state.textureRotationMode || 'random',
-    textureRotationAngle: state.textureRotationAngle ?? 0,
-    tileSpecular: state.viewSettings?.render?.enableReflection ?? false,
-  };
+  return serializeProjectState(state, { deepClone: true });
 };
 
 export const createProjectSlice: StateCreator<any, [], [], ProjectSlice> = (set, get) => ({
@@ -369,34 +299,12 @@ export const createProjectSlice: StateCreator<any, [], [], ProjectSlice> = (set,
       }
     }
   },
-  restoreSnapshot: (snapshot: any) => set((state: any) => {
-    const keys = [
-      'projectName', 'wallWidth', 'wallHeight', 'wallVertices', 'unit', 'shape',
-      'tileWidth', 'tileHeight', 'pattern', 'groutWidth', 'angle', 'tileName',
-      'tileColors', 'colorPattern', 'tilesPerStripe', 'tileDotColor', 'compositeColors',
-      'colorVariation', 'groutColor', 'viewSettings', 'offsetX', 'offsetY',
-      'subAreas', 'activeSubAreaId', 'wallExtensions', 'activeWallExtensionId',
-      'isPainted', 'isBlankCanvasMode', 'activePresetId', 'soldAsMosaic',
-      'mosaicWidth', 'mosaicHeight', 'overage', 'reuseCuts', 'hasNotes', 'notes',
-      'angleDisplayMode', 'backgroundImage', 'isBgUnlocked', 'bgScale',
-      'bgOffsetX', 'bgOffsetY', 'tileOpacity', 'bgOpacity', 'exportPhotoBg',
-      'showAccentDistances', 'wallBoundaryShape', 'wallArchHeight', 'wallActiveArches',
-      'wallArchDepth', 'wallAngle', 'wallBorder', 'mainShapeSettings', 'layoutFoldType', 'foldLines',
-      'roomDimensions', 'roomColors', 'layoutTransform', 'sceneObjects',
-      'activeObjectId', 'floorY', 'backWallZ', 'leftWallX', 'rightWallX',
-      'ceilingY', 'activeCustomPattern', 'uploadedSvgText', 'patternAccentColor',
-      'tileColorOverrides', 'activeBrushColorIndex', 'flatsketVerticalRows', 'flatsketHorizontalRows',
-      'basketWeaveMultiplier', 'isPicket', 'picketLength', 'tileFinish', 'purchasingSettings',
-      'linkedSubfloorProjectId', 'integrationData',
-      'materialTexture', 'disableColorWithTexture', 'textureOpacity', 'textureScale',
-      'textureScaleRandom', 'textureRotationMode', 'textureRotationAngle'
-    ];
-
+  restoreSnapshot: (snapshot: any) => set(() => {
     const updates: any = {
-      isRestoringHistory: true
+      isRestoringHistory: true,
     };
 
-    for (const key of keys) {
+    for (const key of PROJECT_STATE_KEYS) {
       if (snapshot[key] !== undefined) {
         if (typeof snapshot[key] === 'object' && snapshot[key] !== null) {
           updates[key] = fastDeepClone(snapshot[key]);
@@ -406,6 +314,9 @@ export const createProjectSlice: StateCreator<any, [], [], ProjectSlice> = (set,
       }
     }
 
+    if (snapshot.tileDotColor !== undefined) {
+      updates.tileDotColor = snapshot.tileDotColor;
+    }
     if (updates.tileColorOverrides === undefined) {
       updates.tileColorOverrides = {};
     }
@@ -431,96 +342,9 @@ export const createProjectSlice: StateCreator<any, [], [], ProjectSlice> = (set,
     const s = get();
     const finalProjectName = newName.trim() || 'Untitled Project';
 
-    const snapshot = {
-      version: '1.0',
-      projectName: finalProjectName,
-      wallWidth: s.wallWidth,
-      wallHeight: s.wallHeight,
-      wallVertices: s.wallVertices,
-      unit: s.unit,
-      shape: s.shape,
-      tileWidth: s.tileWidth,
-      tileHeight: s.tileHeight,
-      pattern: s.pattern,
-      groutWidth: s.groutWidth,
-      angle: s.angle,
-      tileName: s.tileName,
-      tileColors: s.tileColors,
-      colorPattern: s.colorPattern,
-      tilesPerStripe: s.tilesPerStripe,
-      tileDotColor: s.tileDotColor,
-      compositeColors: s.compositeColors,
-      colorVariation: s.colorVariation,
-      groutColor: s.groutColor,
-      viewSettings: s.viewSettings,
-      offsetX: s.offsetX,
-      offsetY: s.offsetY,
-      subAreas: s.subAreas,
-      activeSubAreaId: s.activeSubAreaId,
-      wallExtensions: s.wallExtensions,
-      activeWallExtensionId: s.activeWallExtensionId,
-      isPainted: s.isPainted,
-      isBlankCanvasMode: s.isBlankCanvasMode,
-      activePresetId: s.activePresetId,
-      soldAsMosaic: s.soldAsMosaic,
-      mosaicWidth: s.mosaicWidth,
-      mosaicHeight: s.mosaicHeight,
-      overage: s.overage,
-      reuseCuts: s.reuseCuts,
-      hasNotes: s.hasNotes,
-      notes: s.notes,
-      angleDisplayMode: s.angleDisplayMode,
-      backgroundImage: s.backgroundImage,
-      isBgUnlocked: s.isBgUnlocked,
-      bgScale: s.bgScale,
-      bgOffsetX: s.bgOffsetX,
-      bgOffsetY: s.bgOffsetY,
-      tileOpacity: s.tileOpacity,
-      bgOpacity: s.bgOpacity,
-      exportPhotoBg: s.exportPhotoBg,
-      showAccentDistances: s.showAccentDistances,
-      wallBoundaryShape: s.wallBoundaryShape,
-      wallArchHeight: s.wallArchHeight,
-      wallActiveArches: s.wallActiveArches,
-      wallArchDepth: s.wallArchDepth,
-      wallAngle: s.wallAngle,
-      wallBorder: s.wallBorder,
-      mainShapeSettings: s.mainShapeSettings,
-      layoutFoldType: s.layoutFoldType || 'inward',
-      foldLines: s.foldLines,
-      roomDimensions: s.roomDimensions,
-      roomColors: s.roomColors,
-      layoutTransform: s.layoutTransform,
-      sceneObjects: s.sceneObjects,
-      activeObjectId: s.activeObjectId,
-      floorY: s.floorY,
-      backWallZ: s.backWallZ,
-      leftWallX: s.leftWallX,
-      rightWallX: s.rightWallX,
-      ceilingY: s.ceilingY,
-      activeCustomPattern: s.activeCustomPattern,
-      tileColorOverrides: s.tileColorOverrides,
-      activeBrushColorIndex: s.activeBrushColorIndex,
-      flatsketVerticalRows: s.flatsketVerticalRows,
-      flatsketHorizontalRows: s.flatsketHorizontalRows,
-      basketWeaveMultiplier: s.basketWeaveMultiplier,
-      isPicket: s.isPicket,
-      picketLength: s.picketLength,
-      tileFinish: s.tileFinish,
-      purchasingSettings: s.purchasingSettings,
-      linkedSubfloorProjectId: s.linkedSubfloorProjectId,
-      integrationData: s.integrationData,
-      publicShowQuantities: s.publicShowQuantities ?? false,
-      publicShowPricing: s.publicShowPricing ?? false,
-      materialTexture: s.materialTexture || 'none',
-      disableColorWithTexture: s.disableColorWithTexture ?? false,
-      textureOpacity: s.textureOpacity ?? 0.8,
-      textureScale: s.textureScale ?? 1.0,
-      textureScaleRandom: s.textureScaleRandom ?? false,
-      textureRotationMode: s.textureRotationMode || 'random',
-      textureRotationAngle: s.textureRotationAngle ?? 0,
-      tileSpecular: s.viewSettings?.render?.enableReflection ?? false,
-    };
+    const snapshot = serializeProjectState(s, {
+      projectNameOverride: finalProjectName,
+    });
 
     try {
       const { data, error } = await supabase
@@ -572,8 +396,8 @@ export const createProjectSlice: StateCreator<any, [], [], ProjectSlice> = (set,
         return {};
       }
     }
-    
-    if (!data) return {};
+
+    if (!data || typeof data !== 'object') return {};
 
     const currentUser = useAuthStore.getState().user;
     let permission: 'owner' | 'write' | 'read' = explicitPermission || 'owner';
@@ -585,7 +409,12 @@ export const createProjectSlice: StateCreator<any, [], [], ProjectSlice> = (set,
       }
     }
 
+    const hydrated = hydrateProjectState(data, state, {
+      fallbackProjectName: projectName,
+    });
+
     const updates: Partial<any> = {
+      ...hydrated,
       currentProjectId: projectId,
       currentProjectName: projectName,
       projectName: data.projectName || projectName,
@@ -601,152 +430,10 @@ export const createProjectSlice: StateCreator<any, [], [], ProjectSlice> = (set,
       fitWorkspaceTrigger: state.fitWorkspaceTrigger + 1,
     };
 
-    if (data.wallWidth !== undefined) updates.wallWidth = data.wallWidth;
-    if (data.wallHeight !== undefined) updates.wallHeight = data.wallHeight;
-    if (data.wallVertices !== undefined) updates.wallVertices = data.wallVertices;
-    if (data.unit !== undefined) updates.unit = data.unit;
-    if (data.shape !== undefined) updates.shape = data.shape;
-    if (data.tileWidth !== undefined) updates.tileWidth = data.tileWidth;
-    if (data.tileHeight !== undefined) updates.tileHeight = data.tileHeight;
-    if (data.pattern !== undefined) updates.pattern = data.pattern;
-    if (data.basketWeaveMultiplier !== undefined) updates.basketWeaveMultiplier = data.basketWeaveMultiplier;
-    if (data.flatsketVerticalRows !== undefined) updates.flatsketVerticalRows = data.flatsketVerticalRows;
-    if (data.flatsketHorizontalRows !== undefined) updates.flatsketHorizontalRows = data.flatsketHorizontalRows;
-    if (data.isPicket !== undefined) updates.isPicket = data.isPicket;
-    if (data.picketLength !== undefined) updates.picketLength = data.picketLength;
-    if (data.groutWidth !== undefined) updates.groutWidth = data.groutWidth;
-    if (data.angle !== undefined) updates.angle = data.angle;
-    if (data.tileName !== undefined) updates.tileName = data.tileName;
-    if (data.tileColors !== undefined) updates.tileColors = data.tileColors;
-    if (data.colorPattern !== undefined) updates.colorPattern = data.colorPattern;
-    if (data.tilesPerStripe !== undefined) updates.tilesPerStripe = data.tilesPerStripe;
-    if (data.tileDotColor !== undefined) updates.tileDotColor = data.tileDotColor;
-    if (data.compositeColors !== undefined) {
-      updates.compositeColors = data.compositeColors;
-    } else if (data.tileDotColor !== undefined) {
-      updates.compositeColors = { secondary: data.tileDotColor };
-    }
-    if (data.colorVariation !== undefined) updates.colorVariation = data.colorVariation;
-    if (data.tileFinish !== undefined) updates.tileFinish = data.tileFinish;
-    if (data.groutColor !== undefined) updates.groutColor = data.groutColor;
-    if (data.offsetX !== undefined) updates.offsetX = data.offsetX;
-    if (data.offsetY !== undefined) updates.offsetY = data.offsetY;
-    if (data.subAreas !== undefined) updates.subAreas = data.subAreas;
-    updates.purchasingSettings = data.purchasingSettings !== undefined ? data.purchasingSettings : {};
-    if (data.activeSubAreaId !== undefined) updates.activeSubAreaId = data.activeSubAreaId;
-    if (data.wallExtensions !== undefined) updates.wallExtensions = data.wallExtensions;
-    if (data.activeWallExtensionId !== undefined) updates.activeWallExtensionId = data.activeWallExtensionId;
-    if (data.isPainted !== undefined) updates.isPainted = data.isPainted;
-    if (data.isBlankCanvasMode !== undefined) updates.isBlankCanvasMode = data.isBlankCanvasMode;
-    if (data.activePresetId !== undefined) updates.activePresetId = data.activePresetId;
-    if (data.soldAsMosaic !== undefined) updates.soldAsMosaic = data.soldAsMosaic;
-    if (data.mosaicWidth !== undefined) updates.mosaicWidth = data.mosaicWidth;
-    if (data.mosaicHeight !== undefined) updates.mosaicHeight = data.mosaicHeight;
-    if (data.overage !== undefined) updates.overage = data.overage;
-    if (data.reuseCuts !== undefined) updates.reuseCuts = data.reuseCuts;
-    if (data.hasNotes !== undefined) updates.hasNotes = data.hasNotes;
-    if (data.notes !== undefined) updates.notes = data.notes;
-    if (data.angleDisplayMode !== undefined) updates.angleDisplayMode = data.angleDisplayMode;
-    if (data.backgroundImage !== undefined) updates.backgroundImage = data.backgroundImage;
-    if (data.isBgUnlocked !== undefined) updates.isBgUnlocked = data.isBgUnlocked;
-    if (data.bgScale !== undefined) updates.bgScale = data.bgScale;
-    if (data.bgOffsetX !== undefined) updates.bgOffsetX = data.bgOffsetX;
-    if (data.bgOffsetY !== undefined) updates.bgOffsetY = data.bgOffsetY;
-    if (data.tileOpacity !== undefined) updates.tileOpacity = data.tileOpacity;
-    if (data.bgOpacity !== undefined) updates.bgOpacity = data.bgOpacity;
-    if (data.exportPhotoBg !== undefined) updates.exportPhotoBg = data.exportPhotoBg;
-    if (data.showAccentDistances !== undefined) updates.showAccentDistances = data.showAccentDistances;
-    if (data.wallArchHeight !== undefined) updates.wallArchHeight = data.wallArchHeight;
-    if (data.wallBoundaryShape !== undefined) updates.wallBoundaryShape = data.wallBoundaryShape;
-    if (data.wallActiveArches !== undefined) updates.wallActiveArches = data.wallActiveArches;
-    if (data.wallArchDepth !== undefined) updates.wallArchDepth = data.wallArchDepth;
-    if (data.wallAngle !== undefined) updates.wallAngle = data.wallAngle;
-    if (data.wallBorder !== undefined) updates.wallBorder = data.wallBorder;
-    if (data.mainShapeSettings !== undefined) updates.mainShapeSettings = data.mainShapeSettings;
-    if (data.layoutFoldType !== undefined) updates.layoutFoldType = data.layoutFoldType;
-    const defaultFoldAngle = (data.layoutFoldType || state.layoutFoldType) === 'outward' ? -90 : 90;
-    if (data.foldLines !== undefined) updates.foldLines = Array.isArray(data.foldLines) ? data.foldLines.map((f: any) => ({ ...f, foldAngle: f.foldAngle !== undefined && f.foldAngle !== null ? f.foldAngle : defaultFoldAngle })) : [];
-    if (data.roomDimensions !== undefined) updates.roomDimensions = data.roomDimensions;
-    if (data.roomColors !== undefined) updates.roomColors = data.roomColors;
-    if (data.layoutTransform !== undefined) updates.layoutTransform = data.layoutTransform;
-    if (data.sceneObjects !== undefined) {
-      updates.sceneObjects = data.sceneObjects;
-    } else if (data.layoutTransform !== undefined) {
-      updates.sceneObjects = {
-        'main-tile-layout': {
-          id: 'main-tile-layout',
-          type: 'tile_layout',
-          position: data.layoutTransform.position || [0, 0, 0],
-          rotation: [0, 0, 0],
-          attachedPlane: data.layoutTransform.attachedPlane || 'back',
-          metadata: {
-            mountAnchor: data.layoutTransform.mountAnchor || 'back'
-          }
-        }
-      };
-    }
-    if (data.activeObjectId !== undefined) {
-      updates.activeObjectId = data.activeObjectId;
-    } else if (data.layoutTransform !== undefined) {
-      updates.activeObjectId = 'main-tile-layout';
-    }
-    if (data.floorY !== undefined) updates.floorY = data.floorY;
-    if (data.backWallZ !== undefined) updates.backWallZ = data.backWallZ;
-    if (data.leftWallX !== undefined) updates.leftWallX = data.leftWallX;
-    if (data.rightWallX !== undefined) updates.rightWallX = data.rightWallX;
-    if (data.ceilingY !== undefined) updates.ceilingY = data.ceilingY;
-    if (data.canvasLabels !== undefined) updates.canvasLabels = data.canvasLabels;
-    if (data.stitches !== undefined) updates.stitches = data.stitches;
-    if (data.anchoredRegionCenter !== undefined) updates.anchoredRegionCenter = data.anchoredRegionCenter;
-    if (data.enableRealisticDepth !== undefined) updates.enableRealisticDepth = data.enableRealisticDepth;
-    updates.materialTexture = data.materialTexture !== undefined ? data.materialTexture : 'none';
-    updates.disableColorWithTexture = data.disableColorWithTexture !== undefined ? data.disableColorWithTexture : false;
-    updates.textureOpacity = data.textureOpacity !== undefined ? data.textureOpacity : 0.8;
-    updates.textureScale = data.textureScale !== undefined ? data.textureScale : 1.0;
-    updates.textureScaleRandom = data.textureScaleRandom !== undefined ? data.textureScaleRandom : false;
-    updates.textureRotationMode = data.textureRotationMode !== undefined ? data.textureRotationMode : 'random';
-    updates.textureRotationAngle = data.textureRotationAngle !== undefined ? data.textureRotationAngle : 0;
-    if (data.tileSpecular !== undefined) {
-      updates.viewSettings = {
-        ...(updates.viewSettings || state.viewSettings),
-        render: {
-          ...((updates.viewSettings || state.viewSettings)?.render || {}),
-          enableReflection: Boolean(data.tileSpecular),
-        },
-      };
-    }
-
-    if (data.activeCustomPattern !== undefined) {
-      updates.activeCustomPattern = data.activeCustomPattern;
-    } else {
-      updates.activeCustomPattern = null;
-    }
-
-    updates.tileColorOverrides = data.tileColorOverrides || {};
-    updates.activeBrushColorIndex = data.activeBrushColorIndex !== undefined ? data.activeBrushColorIndex : 1;
-    
-    if (data.linkedSubfloorProjectId !== undefined) updates.linkedSubfloorProjectId = data.linkedSubfloorProjectId;
-    if (data.integrationData !== undefined) updates.integrationData = data.integrationData;
-    if (data.before_splat_url !== undefined) updates.before_splat_url = data.before_splat_url;
-    if (data.after_splat_url !== undefined) updates.after_splat_url = data.after_splat_url;
-    if (data.publicShowQuantities !== undefined) {
-      updates.publicShowQuantities = data.publicShowQuantities;
-    } else {
-      updates.publicShowQuantities = false;
-    }
-    if (data.publicShowPricing !== undefined) {
-      updates.publicShowPricing = data.publicShowPricing;
-    } else {
-      updates.publicShowPricing = false;
-    }
-
     const mergedState = { ...state, ...updates };
     const snapshot = getSnapshot(mergedState);
     updates.lastSavedState = snapshot;
     updates.initialPristineState = snapshot;
-    updates.pastStateStack = [];
-    updates.futureStateStack = [];
-    updates.isRestoringHistory = false;
     updates.isCanvasDirty = false;
 
     setTimeout(() => {

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAppStore } from '../../store/useAppStore';
-import { getSnapshot } from '../../store/slices/projectSlice';
+import { serializeProjectState } from '../../utils/projectSerializer';
 import { X, FilePlus, Cloud, Laptop, FileText, AlertCircle, RefreshCw } from 'lucide-react';
 import { supabase } from '../../utils/supabaseClient';
 import { logger } from '../../utils/logger';
@@ -19,8 +19,13 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
   handleNewProjectReset,
   resetHistory,
 }) => {
-  const { user, role } = useAuthStore();
-  const { setProjectMetadata, setProjectName, setIsUpgradeModalOpen, isCanvasDirty, resetToBlankWorkspace } = useAppStore();
+  const user = useAuthStore((s) => s.user);
+  const role = useAuthStore((s) => s.role);
+  const setProjectMetadata = useAppStore((s) => s.setProjectMetadata);
+  const setProjectName = useAppStore((s) => s.setProjectName);
+  const setIsUpgradeModalOpen = useAppStore((s) => s.setIsUpgradeModalOpen);
+  const isCanvasDirty = useAppStore((s) => s.isCanvasDirty);
+  const resetToBlankWorkspace = useAppStore((s) => s.resetToBlankWorkspace);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showUnsavedWarning, setShowUnsavedWarning] = useState(false);
@@ -28,30 +33,10 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Helper to compile state snapshot
   const getStoreSnapshot = () => {
-    const s = useAppStore.getState();
-    const baseSnapshot = getSnapshot(s);
-    return {
-      version: '1.0',
-      ...baseSnapshot,
-      projectName: 'Untitled',
-      activeSubAreaId: s.activeSubAreaId,
-      activeWallExtensionId: s.activeWallExtensionId,
-      isBlankCanvasMode: s.isBlankCanvasMode,
-      activePresetId: s.activePresetId,
-      angleDisplayMode: s.angleDisplayMode,
-      isBgUnlocked: s.isBgUnlocked,
-      exportPhotoBg: s.exportPhotoBg,
-      showAccentDistances: s.showAccentDistances,
-      layoutTransform: s.layoutTransform,
-      activeObjectId: s.activeObjectId,
-      floorY: s.floorY,
-      backWallZ: s.backWallZ,
-      leftWallX: s.leftWallX,
-      rightWallX: s.rightWallX,
-      ceilingY: s.ceilingY,
-    };
+    return serializeProjectState(useAppStore.getState(), {
+      projectNameOverride: 'Untitled',
+    });
   };
 
   const executeLocalReset = () => {

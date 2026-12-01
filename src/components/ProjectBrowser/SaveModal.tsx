@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useAppStore } from '../../store/useAppStore';
-import { getSnapshot } from '../../store/slices/projectSlice';
+import { serializeProjectState } from '../../utils/projectSerializer';
 import { X, Save, Cloud, FileDown, Check, RefreshCw, AlertCircle, Copy } from 'lucide-react';
 import { supabase } from '../../utils/supabaseClient';
 import { logger } from '../../utils/logger';
@@ -18,16 +18,15 @@ export const SaveModal: React.FC<SaveModalProps> = ({
   onClose,
   handleSaveProject,
 }) => {
-  const { user, role } = useAuthStore();
-  const { 
-    currentProjectId, 
-    currentProjectName, 
-    setProjectMetadata, 
-    projectName, 
-    setProjectName, 
-    setIsUpgradeModalOpen,
-    saveProjectAs
-  } = useAppStore();
+  const user = useAuthStore((s) => s.user);
+  const role = useAuthStore((s) => s.role);
+  const currentProjectId = useAppStore((s) => s.currentProjectId);
+  const currentProjectName = useAppStore((s) => s.currentProjectName);
+  const setProjectMetadata = useAppStore((s) => s.setProjectMetadata);
+  const projectName = useAppStore((s) => s.projectName);
+  const setProjectName = useAppStore((s) => s.setProjectName);
+  const setIsUpgradeModalOpen = useAppStore((s) => s.setIsUpgradeModalOpen);
+  const saveProjectAs = useAppStore((s) => s.saveProjectAs);
 
   const [loading, setLoading] = useState(false);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -35,30 +34,11 @@ export const SaveModal: React.FC<SaveModalProps> = ({
 
   if (!isOpen) return null;
 
-  // Helper to construct exact project snapshot
   const getStoreSnapshot = () => {
     const s = useAppStore.getState();
-    const baseSnapshot = getSnapshot(s);
-    return {
-      version: '1.0',
-      ...baseSnapshot,
-      projectName: s.projectName || 'Untitled',
-      activeSubAreaId: s.activeSubAreaId,
-      activeWallExtensionId: s.activeWallExtensionId,
-      isBlankCanvasMode: s.isBlankCanvasMode,
-      activePresetId: s.activePresetId,
-      angleDisplayMode: s.angleDisplayMode,
-      isBgUnlocked: s.isBgUnlocked,
-      exportPhotoBg: s.exportPhotoBg,
-      showAccentDistances: s.showAccentDistances,
-      layoutTransform: s.layoutTransform,
-      activeObjectId: s.activeObjectId,
-      floorY: s.floorY,
-      backWallZ: s.backWallZ,
-      leftWallX: s.leftWallX,
-      rightWallX: s.rightWallX,
-      ceilingY: s.ceilingY,
-    };
+    return serializeProjectState(s, {
+      projectNameOverride: s.projectName || 'Untitled',
+    });
   };
 
   const triggerLocalSave = () => {

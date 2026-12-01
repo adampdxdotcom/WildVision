@@ -3,381 +3,143 @@ import { useAppStore } from '../store/useAppStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { supabase } from '../utils/supabaseClient';
 import { logger } from '../utils/logger';
+import {
+  hasProjectStateChanged,
+  serializeProjectState,
+} from '../utils/projectSerializer';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
+const AUTO_SAVE_DEBOUNCE_MS = 3000;
+
 export const useCloudAutoSave = () => {
   const [saveStatus, setSaveStatus] = useState<SaveStatus>('idle');
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const {
-    currentProjectId,
-    currentProjectName,
-    setProjectMetadata,
-    isAutoSaveEnabled,
-    setCloudSyncError,
-    isLockedByAnotherTab,
-    onlineUsers,
-    currentProjectPermission,
-    export3DSceneToGlbFn,
-    
-    // Design/Canvas states to watch
-    projectName,
-    wallWidth,
-    wallHeight,
-    wallVertices,
-    unit,
-    shape,
-    tileWidth,
-    tileHeight,
-    pattern,
-    groutWidth,
-    angle,
-    tileName,
-    tileColors,
-    colorPattern,
-    tilesPerStripe,
-    compositeColors,
-    colorVariation,
-    groutColor,
-    viewSettings,
-    offsetX,
-    offsetY,
-    subAreas,
-    activeSubAreaId,
-    wallExtensions,
-    activeWallExtensionId,
-    isPainted,
-    isBlankCanvasMode,
-    activePresetId,
-    soldAsMosaic,
-    mosaicWidth,
-    mosaicHeight,
-    overage,
-    hasNotes,
-    notes,
-    angleDisplayMode,
-    backgroundImage,
-    isBgUnlocked,
-    bgScale,
-    bgOffsetX,
-    bgOffsetY,
-    tileOpacity,
-    bgOpacity,
-    exportPhotoBg,
-    showAccentDistances,
-    wallBoundaryShape,
-    wallArchHeight,
-    wallActiveArches,
-    wallArchDepth,
-    wallAngle,
-    wallBorder,
-    mainShapeSettings,
-    foldLines,
-    roomDimensions,
-    roomColors,
-    layoutTransform,
-    sceneObjects,
-    activeObjectId,
-    floorY,
-    backWallZ,
-    leftWallX,
-    rightWallX,
-    ceilingY,
-    purchasingSettings,
-    linkedSubfloorProjectId,
-    integrationData,
-    layoutFoldType,
-    publicShowQuantities,
-    publicShowPricing,
-    flatsketVerticalRows,
-    flatsketHorizontalRows,
-    basketWeaveMultiplier,
-    isPicket,
-    picketLength,
-    tileFinish,
-    reuseCuts,
-    materialTexture,
-    disableColorWithTexture,
-    textureOpacity,
-    textureScale,
-    textureScaleRandom,
-    textureRotationMode,
-    textureRotationAngle,
-  } = useAppStore();
-
-  const tileDotColor = compositeColors?.secondary || '#334155';
-
-  const { user } = useAuthStore();
-
-  // Create active snapshot payload of layout/canvas configurations
-  const getSnapshot = () => {
-    return {
-      version: '1.0',
-      projectName: currentProjectName || projectName,
-      wallWidth,
-      wallHeight,
-      wallVertices,
-      unit,
-      shape,
-      tileWidth,
-      tileHeight,
-      pattern,
-      groutWidth,
-      angle,
-      tileName,
-      tileColors,
-      colorPattern,
-      tilesPerStripe,
-      tileDotColor,
-      compositeColors,
-      colorVariation,
-      groutColor,
-      tileFinish,
-      flatsketVerticalRows,
-      flatsketHorizontalRows,
-      basketWeaveMultiplier,
-      isPicket,
-      picketLength,
-      viewSettings,
-      materialTexture: materialTexture || 'none',
-      disableColorWithTexture: disableColorWithTexture ?? false,
-      textureOpacity: textureOpacity ?? 0.8,
-      textureScale: textureScale ?? 1.0,
-      textureScaleRandom: textureScaleRandom ?? false,
-      textureRotationMode: textureRotationMode || 'random',
-      textureRotationAngle: textureRotationAngle ?? 0,
-      tileSpecular: viewSettings?.render?.enableReflection ?? false,
-      offsetX,
-      offsetY,
-      subAreas,
-      purchasingSettings,
-      activeSubAreaId,
-      wallExtensions,
-      activeWallExtensionId,
-      isPainted,
-      isBlankCanvasMode,
-      activePresetId,
-      soldAsMosaic,
-      mosaicWidth,
-      mosaicHeight,
-      overage,
-      reuseCuts,
-      hasNotes,
-      notes,
-      angleDisplayMode,
-      backgroundImage,
-      isBgUnlocked,
-      bgScale,
-      bgOffsetX,
-      bgOffsetY,
-      tileOpacity,
-      bgOpacity,
-      exportPhotoBg,
-      showAccentDistances,
-      wallBoundaryShape,
-      wallArchHeight,
-      wallActiveArches,
-      wallArchDepth,
-      wallAngle,
-      wallBorder,
-      mainShapeSettings,
-      foldLines,
-      roomDimensions,
-      roomColors,
-      layoutTransform,
-      sceneObjects,
-      activeObjectId,
-      floorY,
-      backWallZ,
-      leftWallX,
-      rightWallX,
-      ceilingY,
-      linkedSubfloorProjectId,
-      integrationData,
-      publicShowQuantities: publicShowQuantities ?? false,
-      publicShowPricing: publicShowPricing ?? false,
-    };
-  };
-
-  // Stringify the payload to detect actual structural changes
-  const serializedState = JSON.stringify({
-    projectName,
-    publicShowQuantities,
-    publicShowPricing,
-    purchasingSettings,
-    reuseCuts,
-    wallWidth,
-    wallHeight,
-    wallVertices,
-    unit,
-    shape,
-    tileWidth,
-    tileHeight,
-    pattern,
-    groutWidth,
-    angle,
-    tileName,
-    tileColors,
-    colorPattern,
-    tilesPerStripe,
-    tileDotColor,
-    compositeColors,
-    colorVariation,
-    groutColor,
-    tileFinish,
-    flatsketVerticalRows,
-    flatsketHorizontalRows,
-    basketWeaveMultiplier,
-    isPicket,
-    picketLength,
-    viewSettings,
-    materialTexture,
-    disableColorWithTexture,
-    textureOpacity,
-    textureScale,
-    textureScaleRandom,
-    textureRotationMode,
-    textureRotationAngle,
-    offsetX,
-    offsetY,
-    subAreas,
-    activeSubAreaId,
-    wallExtensions,
-    activeWallExtensionId,
-    isPainted,
-    isBlankCanvasMode,
-    activePresetId,
-    soldAsMosaic,
-    mosaicWidth,
-    mosaicHeight,
-    overage,
-    hasNotes,
-    notes,
-    angleDisplayMode,
-    backgroundImage,
-    isBgUnlocked,
-    bgScale,
-    bgOffsetX,
-    bgOffsetY,
-    tileOpacity,
-    bgOpacity,
-    exportPhotoBg,
-    showAccentDistances,
-    wallBoundaryShape,
-    wallArchHeight,
-    wallActiveArches,
-    wallArchDepth,
-    wallAngle,
-    wallBorder,
-    mainShapeSettings,
-    foldLines,
-    roomDimensions,
-    roomColors,
-    layoutTransform,
-    sceneObjects,
-    activeObjectId,
-    floorY,
-    backWallZ,
-    leftWallX,
-    rightWallX,
-    ceilingY,
-    linkedSubfloorProjectId,
-    integrationData,
-    layoutFoldType,
-  });
-
-  // Track initial render to prevent instant autosave on load
-  const isFirstRender = useRef(true);
+  // Subscribe only to the minimal guard fields so design edits do not re-render App
+  const user = useAuthStore((state) => state.user);
+  const currentProjectId = useAppStore((state) => state.currentProjectId);
+  const isAutoSaveEnabled = useAppStore((state) => state.isAutoSaveEnabled);
+  const isLockedByAnotherTab = useAppStore((state) => state.isLockedByAnotherTab);
 
   useEffect(() => {
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-
-    if (!user) {
-      setSaveStatus('idle');
-      return;
-    }
-
-    if (!currentProjectId) {
-      setSaveStatus('idle');
-      return;
-    }
-
-    if (isLockedByAnotherTab) {
-      setSaveStatus('idle');
-      return;
-    }
-
-
-    if (!isAutoSaveEnabled) {
-      setSaveStatus('idle');
-      return;
-    }
-
-    const isMultiplayer = Object.keys(onlineUsers || {}).length > 0;
-    const isOwner = currentProjectPermission === 'owner';
-
-    // Auto-Save Delegation: In multiplayer, ONLY the owner saves background states to avoid save storms
-    if (isMultiplayer && !isOwner) {
-      setSaveStatus('idle');
-      return;
-    }
-
-    setSaveStatus('saving');
-
-
-    if (timerRef.current) {
-      clearTimeout(timerRef.current);
-    }
-
-    timerRef.current = setTimeout(async () => {
-      try {
-        const payload = getSnapshot() as any;
-        const fallbackProjectName = payload.projectName || 'Untitled Project';
-
-        // UPDATE existing record
-        const { error } = await supabase
-          .from('projects')
-          .update({
-            state_payload: payload,
-            name: fallbackProjectName,
-            updated_at: new Date().toISOString(),
-          })
-          .eq('id', currentProjectId);
-
-        if (error) {
-          console.error('Supabase auto-save (update) error:', error);
-          setSaveStatus('error');
-          logger.error('Failed to save project to cloud', { error: error.message });
-          setCloudSyncError(true);
-        } else {
-          setSaveStatus('saved');
-          useAppStore.getState().setIsCanvasDirty(false);
-          logger.info('Project saved to cloud', { projectId: currentProjectId });
-          setCloudSyncError(false);
-          
-          // Dispatch wildvision:exportGlb event immediately after successful database save
-          if (typeof window !== 'undefined') {
-            window.dispatchEvent(new CustomEvent('wildvision:exportGlb', { detail: { projectId: currentProjectId } }));
-          }
-        }
-      } catch (err: any) {
-        console.error('Unexpected auto-save error:', err);
-        setSaveStatus('error');
-        logger.error('Failed to save project to cloud', { error: err?.message || String(err) });
-        setCloudSyncError(true);
-      }
-    }, 3000);
-
-    return () => {
+    const clearPendingTimer = () => {
       if (timerRef.current) {
         clearTimeout(timerRef.current);
+        timerRef.current = null;
       }
     };
-  }, [serializedState, user, currentProjectId, isAutoSaveEnabled, isLockedByAnotherTab, onlineUsers, currentProjectPermission, export3DSceneToGlbFn]);
+
+    if (!user || !currentProjectId || !isAutoSaveEnabled || isLockedByAnotherTab) {
+      clearPendingTimer();
+      setSaveStatus('idle');
+      return;
+    }
+
+    const canAutoSave = (state: ReturnType<typeof useAppStore.getState>): boolean => {
+      const activeUser = useAuthStore.getState().user;
+      if (!activeUser) return false;
+      if (!state.currentProjectId || state.currentProjectId !== currentProjectId) return false;
+      if (!state.isAutoSaveEnabled || state.isLockedByAnotherTab) return false;
+      if (state.isReadOnly || state.isPublicViewer) return false;
+
+      // Auto-Save Delegation: In multiplayer, ONLY the owner saves background states to avoid save storms
+      const isMultiplayer = Object.keys(state.onlineUsers || {}).length > 0;
+      const isOwner = state.currentProjectPermission === 'owner';
+      if (isMultiplayer && !isOwner) return false;
+
+      return true;
+    };
+
+    const unsubscribe = useAppStore.subscribe((state, prevState) => {
+      // Never auto-save while loading or immediately upon switching projects
+      if (
+        state.currentProjectId !== prevState.currentProjectId ||
+        state.isProjectLoading ||
+        prevState.isProjectLoading
+      ) {
+        clearPendingTimer();
+        setSaveStatus('idle');
+        return;
+      }
+
+      if (!canAutoSave(state)) {
+        clearPendingTimer();
+        setSaveStatus('idle');
+        return;
+      }
+
+      // Fast O(N) strict reference comparison across canonical project keys
+      if (!hasProjectStateChanged(prevState, state)) {
+        return;
+      }
+
+      const targetProjectId = state.currentProjectId;
+      setSaveStatus('saving');
+      clearPendingTimer();
+
+      timerRef.current = setTimeout(async () => {
+        timerRef.current = null;
+
+        const freshState = useAppStore.getState();
+        if (!canAutoSave(freshState) || freshState.currentProjectId !== targetProjectId) {
+          setSaveStatus('idle');
+          return;
+        }
+
+        try {
+          const fallbackProjectName =
+            freshState.currentProjectName || freshState.projectName || 'Untitled Project';
+          const payload = serializeProjectState(freshState, {
+            projectNameOverride: fallbackProjectName,
+          });
+
+          const { error } = await supabase
+            .from('projects')
+            .update({
+              state_payload: payload,
+              name: fallbackProjectName,
+              updated_at: new Date().toISOString(),
+            })
+            .eq('id', targetProjectId);
+
+          // Ignore stale completion if the user switched projects mid-request
+          if (useAppStore.getState().currentProjectId !== targetProjectId) {
+            return;
+          }
+
+          if (error) {
+            console.error('Supabase auto-save (update) error:', error);
+            setSaveStatus('error');
+            logger.error('Failed to save project to cloud', { error: error.message });
+            freshState.setCloudSyncError(true);
+          } else {
+            setSaveStatus('saved');
+            useAppStore.getState().setIsCanvasDirty(false);
+            logger.info('Project saved to cloud', { projectId: targetProjectId });
+            freshState.setCloudSyncError(false);
+
+            // Dispatch wildvision:exportGlb event immediately after successful database save
+            if (typeof window !== 'undefined') {
+              window.dispatchEvent(
+                new CustomEvent('wildvision:exportGlb', { detail: { projectId: targetProjectId } })
+              );
+            }
+          }
+        } catch (err: any) {
+          console.error('Unexpected auto-save error:', err);
+          setSaveStatus('error');
+          logger.error('Failed to save project to cloud', { error: err?.message || String(err) });
+          useAppStore.getState().setCloudSyncError(true);
+        }
+      }, AUTO_SAVE_DEBOUNCE_MS);
+    });
+
+    return () => {
+      unsubscribe();
+      clearPendingTimer();
+    };
+  }, [user, currentProjectId, isAutoSaveEnabled, isLockedByAnotherTab]);
 
   return { saveStatus };
 };
